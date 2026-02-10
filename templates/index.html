@@ -1,0 +1,137 @@
+{% extends 'base.html' %}
+{% block content %}
+  <section>
+    <form id="requirements-form">
+      <label for="raw-text">📝 Enter your requirements text:</label>
+      <textarea id="raw-text" name="raw-text" rows="8" placeholder="Example: The system shall allow users to register with email and password. Users must be able to log in and log out. The system should respond within 2 seconds..." required></textarea>
+      <button type="submit">🔍 Analyze Requirements</button>
+    </form>
+    <div id="result"></div>
+  </section>
+  <script>
+    document.getElementById('requirements-form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const text = document.getElementById('raw-text').value;
+      const resultDiv = document.getElementById('result');
+      
+      // Show loading state
+      resultDiv.innerHTML = `
+        <div class="loading">
+          <div class="spinner"></div>
+          <p>Analyzing requirements with AI...</p>
+        </div>
+      `;
+      
+      try {
+        const resp = await fetch('/api/requirements', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text })
+        });
+        const data = await resp.json();
+        
+        // Parse the response
+        let parsed;
+        try {
+          parsed = typeof data.parsed === 'string' ? JSON.parse(data.parsed) : data.parsed;
+        } catch (e) {
+          parsed = data.parsed;
+        }
+        
+        if (parsed.error) {
+          resultDiv.innerHTML = `<div class="error">❌ <strong>Error:</strong> ${parsed.error}</div>`;
+        } else {
+          displayResults(parsed, data.diagram_url);
+        }
+      } catch (err) {
+        resultDiv.innerHTML = `<div class="error">❌ <strong>Request failed:</strong> ${err.message}</div>`;
+      }
+    });
+    
+    function displayResults(data, diagramUrl) {
+      const resultDiv = document.getElementById('result');
+      let html = '<div class="results-container">';
+      
+      // UML Diagram Section (if available)
+      if (diagramUrl) {
+        html += `
+          <div class="result-section diagram">
+            <h2><span class="section-icon">📊</span> Use Case Diagram</h2>
+            <div class="diagram-container">
+              <img src="${diagramUrl}" alt="Use Case Diagram" class="uml-diagram" onerror="this.style.display='none'; this.parentElement.innerHTML='<p class=\\'empty-state\\'>Diagram failed to load</p>'">
+            </div>
+          </div>
+        `;
+      }
+      
+      // Functional Requirements
+      if (data.functional_requirements && data.functional_requirements.length > 0) {
+        html += `
+          <div class="result-section fr">
+            <h2><span class="section-icon">✅</span> Functional Requirements</h2>
+            ${data.functional_requirements.map(req => `
+              <div class="requirement-item">
+                <span class="req-id">${req.id}</span>
+                <div class="req-text">${req.text}</div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+      
+      // Non-Functional Requirements
+      if (data.non_functional_requirements && data.non_functional_requirements.length > 0) {
+        html += `
+          <div class="result-section nfr">
+            <h2><span class="section-icon">⚡</span> Non-Functional Requirements</h2>
+            ${data.non_functional_requirements.map(req => `
+              <div class="requirement-item">
+                <span class="req-id">${req.id}</span>
+                <div class="req-text">${req.text}</div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+      
+      // Actors
+      if (data.actors && data.actors.length > 0) {
+        html += `
+          <div class="result-section actors">
+            <h2><span class="section-icon">👥</span> Actors</h2>
+            ${data.actors.map(actor => `
+              <div class="list-item">${actor}</div>
+            `).join('')}
+          </div>
+        `;
+      }
+      
+      // Assumptions
+      if (data.assumptions && data.assumptions.length > 0) {
+        html += `
+          <div class="result-section assumptions">
+            <h2><span class="section-icon">💡</span> Assumptions</h2>
+            ${data.assumptions.map(assumption => `
+              <div class="list-item">${assumption}</div>
+            `).join('')}
+          </div>
+        `;
+      }
+      
+      // Clarifying Questions
+      if (data.clarifying_questions && data.clarifying_questions.length > 0) {
+        html += `
+          <div class="result-section questions">
+            <h2><span class="section-icon">❓</span> Clarifying Questions</h2>
+            ${data.clarifying_questions.map(question => `
+              <div class="list-item">${question}</div>
+            `).join('')}
+          </div>
+        `;
+      }
+      
+      html += '</div>';
+      resultDiv.innerHTML = html;
+    }
+  </script>
+{% endblock %}

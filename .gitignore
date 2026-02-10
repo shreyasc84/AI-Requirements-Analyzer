@@ -1,0 +1,10 @@
+.env
+.venv/
+virt/
+__pycache__/
+*.pyc
+instance/
+uml_diagrams/
+*.db
+.vscode/
+.DS_Store
